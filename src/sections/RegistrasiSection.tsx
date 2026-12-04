@@ -5,11 +5,13 @@ import {
   ChevronLeft,
   ChevronRight,
   ExternalLink,
+  Eye,
   FileText,
   Inbox,
   RefreshCw,
   Search,
   ShieldCheck,
+  X,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { SectionHeading } from '../components/common/SectionHeading';
@@ -58,7 +60,9 @@ interface UpiNoregItem {
   negara_tujuan: string | null;
   nomor_registrasi: string | null;
   status: string | null;
-  tgl_terbit: string | null;
+  alamat?: string | null;
+  kota?: string | null;
+  wilayah?: string | null;
 }
 
 interface TablePagination {
@@ -139,10 +143,11 @@ const toArray = (value: unknown): unknown[] => (Array.isArray(value) ? value : [
 const toFileUrl = (path: string): string =>
   /^https?:\/\//i.test(path) ? path : `${API_BASE_URL}${path.startsWith('/') ? '' : '/'}${path}`;
 
-// Warna badge status registrasi
+// Warna badge status registrasi ('Active' = alias backend untuk 'Aktif')
 const statusBadgeClass = (status: string | null | undefined): string => {
   switch (status) {
     case 'Aktif':
+    case 'Active':
       return 'bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300';
     case 'Perpanjangan':
       return 'bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-300';
@@ -153,14 +158,6 @@ const statusBadgeClass = (status: string | null | undefined): string => {
   }
 };
 
-// Format tanggal ISO (YYYY-MM-DD) menjadi DD/MM/YYYY agar bebas masalah zona waktu
-const formatTanggal = (value: string | null | undefined): string => {
-  if (!value) return '—';
-  const [year, month, day] = value.split('-');
-  if (!year || !month || !day) return value;
-  return `${day}/${month}/${year}`;
-};
-
 export const RegistrasiSection = () => {
   // Data statis: kartu persyaratan + opsi negara
   const [requirements, setRequirements] = useState<RequirementItem[]>([]);
@@ -168,6 +165,9 @@ export const RegistrasiSection = () => {
   const [reqLoading, setReqLoading] = useState(true);
   const [reqError, setReqError] = useState<string | null>(null);
   const [metaReload, setMetaReload] = useState(0);
+
+  // Modal rincian profil UPI
+  const [selectedUpi, setSelectedUpi] = useState<UpiNoregItem | null>(null);
 
   // Tabel UPI ber-nomor registrasi
   const [searchInput, setSearchInput] = useState('');
@@ -542,8 +542,8 @@ export const RegistrasiSection = () => {
                   <th scope="col" className="px-5 py-3 font-semibold">
                     Status
                   </th>
-                  <th scope="col" className="px-5 py-3 font-semibold">
-                    Tgl Terbit
+                  <th scope="col" className="px-5 py-3 font-semibold text-center">
+                    Aksi
                   </th>
                 </tr>
               </thead>
@@ -598,8 +598,15 @@ export const RegistrasiSection = () => {
                           {upi.status || '—'}
                         </span>
                       </td>
-                      <td className="px-5 py-3 text-slate-600 dark:text-slate-300">
-                        {formatTanggal(upi.tgl_terbit)}
+                      <td className="px-5 py-3 text-center">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedUpi(upi)}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 hover:text-blue-600 dark:hover:text-blue-400 transition-colors shadow-xs"
+                        >
+                          <Eye className="h-3.5 w-3.5 text-blue-500" aria-hidden="true" />
+                          Detail
+                        </button>
                       </td>
                     </tr>
                   ))
@@ -650,6 +657,117 @@ export const RegistrasiSection = () => {
           * Data diperbarui berkala dari Pusat Manajemen Mutu (Pus MM)
         </p>
       </div>
+
+      {/* Modal rincian profil UPI */}
+      {selectedUpi && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs"
+          role="presentation"
+          onClick={() => setSelectedUpi(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="modal-upi-title"
+            className="w-full max-w-lg rounded-2xl border border-slate-200 dark:border-slate-700/60 bg-white dark:bg-slate-800 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Header modal */}
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-700/60 px-6 py-4">
+              <h3
+                id="modal-upi-title"
+                className="text-base font-bold text-slate-900 dark:text-white"
+              >
+                Detail Profil UPI
+              </h3>
+              <button
+                type="button"
+                onClick={() => setSelectedUpi(null)}
+                aria-label="Tutup detail profil UPI"
+                className="cursor-pointer rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-100 dark:hover:bg-slate-700 hover:text-slate-700 dark:hover:text-slate-200"
+              >
+                <X className="h-5 w-5" aria-hidden="true" />
+              </button>
+            </div>
+
+            {/* Isi detail */}
+            <dl className="space-y-3 px-6 py-5 text-sm">
+              <div className="flex items-start justify-between gap-3">
+                <dt className="text-xs text-slate-400 dark:text-slate-500">
+                  Nama Perusahaan
+                </dt>
+                <dd className="text-right font-semibold text-slate-800 dark:text-slate-100">
+                  {selectedUpi.nama_upi}
+                </dd>
+              </div>
+              <div className="flex items-start justify-between gap-3">
+                <dt className="text-xs text-slate-400 dark:text-slate-500">
+                  Status Registrasi
+                </dt>
+                <dd>
+                  <span
+                    className={`inline-block text-xs font-semibold px-2.5 py-1 rounded-full ${statusBadgeClass(selectedUpi.status)}`}
+                  >
+                    {selectedUpi.status || '—'}
+                  </span>
+                </dd>
+              </div>
+              <div className="flex items-start justify-between gap-3">
+                <dt className="text-xs text-slate-400 dark:text-slate-500">
+                  Negara Tujuan
+                </dt>
+                <dd className="text-right font-medium text-slate-700 dark:text-slate-200">
+                  {selectedUpi.negara_tujuan || '—'}
+                </dd>
+              </div>
+              <div className="flex items-start justify-between gap-3">
+                <dt className="text-xs text-slate-400 dark:text-slate-500">
+                  No. Registrasi
+                </dt>
+                <dd className="break-all text-right font-mono text-xs font-medium text-slate-800 dark:text-slate-100">
+                  {selectedUpi.nomor_registrasi || '—'}
+                </dd>
+              </div>
+              <div className="flex items-start justify-between gap-3">
+                <dt className="text-xs text-slate-400 dark:text-slate-500">
+                  Jenis Fasilitas / Kategori
+                </dt>
+                <dd className="text-right font-medium text-slate-700 dark:text-slate-200">
+                  {selectedUpi.jenis_fasilitas || '—'}
+                </dd>
+              </div>
+              <div className="flex items-start justify-between gap-3">
+                <dt className="text-xs text-slate-400 dark:text-slate-500">
+                  Wilayah / Kota
+                </dt>
+                <dd className="text-right font-medium text-slate-700 dark:text-slate-200">
+                  {selectedUpi.kota ? `${selectedUpi.kota}, ` : ''}
+                  {selectedUpi.wilayah || '—'}
+                </dd>
+              </div>
+              <div className="flex items-start justify-between gap-3">
+                <dt className="shrink-0 text-xs text-slate-400 dark:text-slate-500">
+                  Alamat Pabrik
+                </dt>
+                <dd className="text-right font-medium text-slate-700 dark:text-slate-200">
+                  {selectedUpi.alamat || '—'}
+                </dd>
+              </div>
+            </dl>
+
+            {/* Footer modal */}
+            <div className="border-t border-slate-100 dark:border-slate-700/60 px-6 py-4">
+              <button
+                type="button"
+                onClick={() => setSelectedUpi(null)}
+                className="w-full cursor-pointer rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-4 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-200 transition-colors hover:bg-slate-50 dark:hover:bg-slate-700"
+              >
+                Tutup
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 };
